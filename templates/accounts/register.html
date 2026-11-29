@@ -1,24 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Sign up{% endblock %}
 {% block body %}
-<div class="auth-wrap">
-  <div class="card auth-card">
-    <div class="auth-hero">
-      <div class="brand-mark">◆</div>
-      <h1>Create your account</h1>
-      <p class="muted">Recognise exercises, count reps and get posture feedback.</p>
+<main class="auth-page">
+  {% include "partials/auth_visual.html" with variant="signup" %}
+  <section class="card auth-card">
+    <div class="card-top">
+      <span class="pill pill-accent"><span class="dot"></span>Create account</span>
+      <span class="pill pill-muted">Step 01 / 02</span>
     </div>
+    <h1>Create your account</h1>
+    <p class="subtitle">Recognise exercises, count reps and get posture feedback.</p>
+    {% include "partials/auth_messages.html" with error_title="Please check the form" %}
     <form method="post" novalidate>
       {% csrf_token %}
-      {% if form.non_field_errors %}<ul class="errorlist nonfield">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-      {% include "partials/field.html" with field=form.first_name %}
-      {% include "partials/field.html" with field=form.username %}
-      {% include "partials/field.html" with field=form.email %}
-      {% include "partials/field.html" with field=form.password1 %}
-      {% include "partials/field.html" with field=form.password2 %}
-      <button class="btn btn-primary btn-block btn-lg" type="submit">Create account</button>
+      <div class="field-pair">
+        {% include "partials/auth_field.html" with field=form.first_name label="Full name" icon="user" hint="Required" %}
+        {% include "partials/auth_field.html" with field=form.username icon="id" %}
+      </div>
+      {% include "partials/auth_field.html" with field=form.email label="Email address" icon="mail" hint="Code sent here" %}
+      <div class="field-pair">
+        {% include "partials/auth_field.html" with field=form.password1 icon="lock" reveal=True %}
+        {% include "partials/auth_field.html" with field=form.password2 label="Confirm password" icon="lock" reveal=True %}
+      </div>
+      <button class="btn btn-primary btn-block btn-lg" type="submit">Create account <svg class="i"><use href="#i-arrow"/></svg></button>
     </form>
-    <p class="muted small" style="text-align:center;margin:16px 0 0">Already registered? <a href="{% url 'accounts:login' %}">Log in</a></p>
-  </div>
-</div>
+    <p class="switch">Already registered? <a href="{% url 'accounts:login' %}">Log in</a></p>
+    <p class="fine"><svg class="i"><use href="#i-mail"/></svg>Step 2: enter the 6-digit code we email you to activate the account.</p>
+  </section>
+</main>
 {% endblock %}

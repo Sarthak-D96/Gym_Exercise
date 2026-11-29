@@ -42,11 +42,16 @@
         <button type="button" id="src-sim">🧪 Simulation</button>
       </div>
     </div>
+    {% if not engine_status.online %}
     <p class="muted small" style="margin-top:10px">
-      Prototype note: the pose detector and exercise classifier are placeholders, so the skeleton and
-      prediction are simulated and won't follow your movements yet. Rep counting and posture rules are real
-      and run on whatever keypoints the detector returns.
+      Simulation mode: no trained model is installed, so the skeleton and the prediction are simulated and
+      won't follow your movements. Rep counting and posture rules are real and run on the simulated keypoints.
     </p>
+    {% else %}
+    <p class="muted small" style="margin-top:10px">
+      Stand so your whole body is in view, side-on for most exercises. Only reps with correct form are counted.
+    </p>
+    {% endif %}
   </div>
 
   <div class="stack">

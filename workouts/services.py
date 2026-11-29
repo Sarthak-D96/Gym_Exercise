@@ -8,14 +8,14 @@ from __future__ import annotations
 import time
 
 from django.conf import settings
-from django.db import transaction
 from django.utils import timezone
 
 from recognition.models import InferenceLog
 from recognition.pipeline import model_store
 from recognition.pipeline.preprocess import FrameDecodeError, decode_data_url
 
-from .models import Exercise, FeedbackEvent, WorkoutRecord, WorkoutSession
+from . import live_state
+from .models import FeedbackEvent, WorkoutRecord, WorkoutSession
 
 
 class FrameRejected(Exception):
@@ -23,7 +23,11 @@ class FrameRejected(Exception):
 
 
 def process_frame(session_id: int, user, frame_data: str | None, timestamp_ms: float) -> dict:
-    """Run one frame through the pipeline and persist the outcome (sequence diagram main loop)."""
+    """
+    Run one frame through the pipeline (sequence diagram main loop). The session's state lives
+    in memory (live_state.py) and is saved by a background writer, so a frame doesn't wait for
+    the database.
+    """
     raw = None
     if frame_data:
         try:
@@ -34,13 +38,10 @@ def process_frame(session_id: int, user, frame_data: str | None, timestamp_ms: f
         raise FrameRejected("No frame supplied and simulation mode is disabled.")
 
     engine = model_store.build_engine()
+    live = live_state.get(session_id, user)
 
-    with transaction.atomic():
-        session = (
-            WorkoutSession.objects.select_for_update(of=("self",))
-            .select_related("target_exercise")
-            .get(pk=session_id, user=user)
-        )
+    with live.lock:  # frames of one session are processed one at a time
+        session = live.session
         if session.status != WorkoutSession.Status.ACTIVE:
             raise FrameRejected(f"Session is {session.get_status_display().lower()}, not active.")
 
@@ -59,7 +60,7 @@ def process_frame(session_id: int, user, frame_data: str | None, timestamp_ms: f
             raise FrameRejected(str(exc)) from exc
         latency_ms = (time.perf_counter() - started) * 1000
 
-        record = _current_record(session, result)
+        record = _current_record(live, result)
         if record is not None:
             record.repetitions = result.reps
             record.good_form_reps = result.good_reps
@@ -67,54 +68,54 @@ def process_frame(session_id: int, user, frame_data: str | None, timestamp_ms: f
             record.form_points = result.form_points
             if result.confidence:
                 record.add_confidence(result.confidence)
-            record.save()
 
-        if result.events:
-            FeedbackEvent.objects.bulk_create(
-                FeedbackEvent(session=session, record=record, level=e.level, code=e.code, message=e.message)
-                for e in result.events
-            )
-
+        live.feedback.extend(
+            FeedbackEvent(session=session, record=record, level=e.level, code=e.code, message=e.message)
+            for e in result.events
+        )
         session.pipeline_state = new_state
         session.frames_processed += 1
-        session.save(update_fields=["pipeline_state", "frames_processed"])
-
-        InferenceLog.objects.create(
+        live.logs.append(InferenceLog(
             session=session,
             predicted_exercise=result.exercise or "",
             confidence=result.confidence,
             latency_ms=latency_ms,
             simulated=result.simulated,
-        )
+        ))
+        live_state.mark_changed(live, urgent=bool(result.events or result.exercise_changed))
+        summary = session_summary(session, live.records)
 
     payload = result.to_dict()
     payload.update(
         latency_ms=round(latency_ms, 1),
         exercise_name=record.exercise.name if record else None,
-        session=session_summary(session),
+        session=summary,
     )
     return payload
 
 
-def _current_record(session: WorkoutSession, result) -> WorkoutRecord | None:
-    """Open a new WorkoutRecord whenever the recognised exercise changes."""
+def _current_record(live, result) -> WorkoutRecord | None:
+    """Open a new WorkoutRecord (in memory; the writer inserts it) when the recognised exercise changes."""
+    open_record = live.open_record
     if not result.exercise:
-        return session.records.select_related("exercise").filter(ended_at__isnull=True).last()
-    open_record = session.records.select_related("exercise").filter(ended_at__isnull=True).last()
+        return open_record
     if open_record and open_record.exercise.slug == result.exercise and not result.exercise_changed:
         return open_record
     now = timezone.now()
     if open_record:
         open_record.ended_at = now
-        open_record.save(update_fields=["ended_at"])
-        if open_record.attempts == 0:
-            open_record.delete()  # drop blocks where nothing was done (e.g. brief misclassification)
-    exercise = Exercise.objects.get(slug=result.exercise)
-    return WorkoutRecord.objects.create(session=session, exercise=exercise, started_at=now)
+        if open_record.attempts == 0:  # drop blocks where nothing was done (e.g. brief misclassification)
+            live.records.remove(open_record)
+            live.discarded.append(open_record)
+    exercise = model_store.exercise_by_slug(result.exercise)
+    record = WorkoutRecord(session=live.session, exercise=exercise, started_at=now)
+    live.records.append(record)
+    return record
 
 
-def session_summary(session: WorkoutSession) -> dict:
-    records = list(session.records.select_related("exercise"))
+def session_summary(session: WorkoutSession, records: list[WorkoutRecord] | None = None) -> dict:
+    if records is None:
+        records = list(session.records.select_related("exercise"))
     return {
         "id": session.pk,
         "status": session.status,

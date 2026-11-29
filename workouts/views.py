@@ -10,6 +10,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from . import live_state
+from .emails import ReportNotSent, send_workout_report
 from .models import Exercise, InvalidTransition, WorkoutRecord, WorkoutSession, form_score
 from .services import FrameRejected, process_frame, session_summary
 
@@ -44,11 +46,11 @@ def dashboard(request):
 @login_required
 @require_POST
 def start_workout(request):
-    unfinished = WorkoutSession.objects.filter(user=request.user).exclude(
-        status=WorkoutSession.Status.COMPLETED
-    )
-    for s in unfinished:  # only one open session per user
-        s.transition("end")
+    unfinished = list(WorkoutSession.objects.filter(user=request.user).exclude(
+        status=WorkoutSession.Status.COMPLETED).values_list("pk", flat=True))
+    for pk in unfinished:  # only one open session per user
+        live_state.flush_now(pk, evict=True)  # save its in-memory state first
+        WorkoutSession.objects.get(pk=pk).transition("end")
     slug = request.POST.get("exercise") or None
     target = Exercise.objects.filter(slug=slug, is_active=True).first() if slug else None
     session = WorkoutSession.objects.create(user=request.user, target_exercise=target)
@@ -87,6 +89,7 @@ def session_detail(request, pk):
 @require_POST
 def delete_session(request, pk):
     session = get_object_or_404(WorkoutSession, pk=pk, user=request.user)
+    live_state.discard(pk)
     session.delete()
     messages.success(request, "Workout deleted.")
     return redirect("workouts:history")
@@ -132,14 +135,59 @@ def api_session(request, pk):
 @_api_login_required
 @require_POST
 def api_session_transition(request, pk, event):
+    get_object_or_404(WorkoutSession.objects.only("pk"), pk=pk, user=request.user)
+    # the live (in-memory) state is saved and forgotten first, so the row below is complete
+    live_state.flush_now(pk, evict=True)
     session = get_object_or_404(WorkoutSession, pk=pk, user=request.user)
     try:
         session.transition(event)
     except InvalidTransition as exc:
         return JsonResponse({"error": str(exc)}, status=409)
+    payload = {}
     if event == "end":
-        session.records.filter(repetitions=0).delete()
-    return JsonResponse(session_summary(session))
+        session.records.filter(repetitions=0, rejected_reps=0).delete()
+        payload["report_email"] = _auto_email_report(request, session)
+    return JsonResponse({**session_summary(session), **payload})
+
+
+def _auto_email_report(request, session) -> str:
+    """Email the report at the end of a workout if the user wants it. The message is shown on
+    the next page (the live page goes to the workout's report page)."""
+    profile = request.user.profile
+    if not (profile.email_reports and profile.email_verified and request.user.email):
+        return "off"
+    try:
+        to = send_workout_report(session, request)
+    except ReportNotSent as exc:
+        messages.warning(request, f"Workout report not emailed: {exc}")
+        return "failed"
+    messages.success(request, f"Workout report emailed to {to}.")
+    return "sent"
+
+
+REPORT_EMAIL_COOLDOWN_S = 60
+
+
+@login_required
+@require_POST
+def email_report(request, pk):
+    """'Email report' button on a finished workout's page."""
+    session = get_object_or_404(WorkoutSession, pk=pk, user=request.user)
+    sent = request.session.get("report_emailed_at", {})
+    last = sent.get(str(pk), 0)
+    now = timezone.now().timestamp()
+    if now - last < REPORT_EMAIL_COOLDOWN_S:
+        messages.warning(request, f"Report just sent. Wait {int(REPORT_EMAIL_COOLDOWN_S - (now - last))} s to send it again.")
+    else:
+        try:
+            to = send_workout_report(session, request)
+        except ReportNotSent as exc:
+            messages.warning(request, str(exc))
+        else:
+            sent[str(pk)] = now
+            request.session["report_emailed_at"] = sent
+            messages.success(request, f"Report emailed to {to}.")
+    return redirect("workouts:session_detail", pk=pk)
 
 
 @_api_login_required

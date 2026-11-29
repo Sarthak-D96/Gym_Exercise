@@ -152,6 +152,7 @@
         method: "POST",
         body: { frame: grabFrame(), t: Math.round(currentActiveMs()) },
       });
+      result.round_trip_ms = performance.now() - started;
       render(result);
     } catch (err) {
       if (err.status === 409) {
@@ -173,7 +174,15 @@
   // ------------------------------------------------------------------ rendering
   function render(r) {
     state.lastResult = r;
-    $("latency-badge").textContent = `${r.latency_ms} ms`;
+    // model time on the server, and the frame rate the browser actually gets (network included)
+    const now = performance.now();
+    state.frameTimes = (state.frameTimes || []).filter((t) => now - t < 3000).concat(now);
+    const fps = state.frameTimes.length > 1
+      ? (state.frameTimes.length - 1) / ((now - state.frameTimes[0]) / 1000) : 0;
+    const badge = $("latency-badge");
+    badge.textContent = `${Math.round(r.latency_ms)} ms · ${fps.toFixed(1)} fps`;
+    badge.title = `Model ${r.latency_ms} ms on the server, ${Math.round(r.round_trip_ms || 0)} ms round trip`;
+    badge.className = "badge mono " + (fps >= 4 || state.frameTimes.length < 3 ? "" : fps >= 2.5 ? "badge-warn" : "badge-danger");
     $("frames").textContent = `${r.session.frames_processed} frames`;
     $("ml-badge").textContent = r.simulated ? "ML · placeholder" : "ML";
     $("ml-badge").className = "badge " + (r.simulated ? "badge-warn" : "badge-good");
@@ -258,7 +267,9 @@
     const P = (k) => [kps[k].x * rect.width, kps[k].y * rect.height];
     ctx.lineWidth = 4;
     ctx.lineCap = "round";
-    ctx.strokeStyle = "rgba(143, 209, 106, 0.9)";
+    ctx.strokeStyle = "rgba(25, 240, 122, 0.95)";
+    ctx.shadowColor = "rgba(25, 240, 122, 0.6)";
+    ctx.shadowBlur = 10;
     SKELETON.forEach(([a, b]) => {
       if (!kps[a] || !kps[b]) return;
       ctx.beginPath();
@@ -266,12 +277,16 @@
       ctx.lineTo(...P(b));
       ctx.stroke();
     });
-    ctx.fillStyle = "#ffffff";
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#0f151c";
+    ctx.strokeStyle = "#19f07a";
+    ctx.lineWidth = 2.5;
     Object.keys(kps).forEach((k) => {
       const [x, y] = P(k);
       ctx.beginPath();
-      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     });
   }
 

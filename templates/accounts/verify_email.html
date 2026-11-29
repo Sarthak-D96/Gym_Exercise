@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Verify your email{% endblock %}
+{% block body %}
+<main class="auth-page">
+  {% include "partials/auth_visual.html" with variant="signup" %}
+  <section class="card auth-card">
+    <div class="card-top">
+      <span class="pill pill-accent"><span class="dot"></span>Email verification</span>
+      {% if is_signup %}<span class="pill pill-muted">Step 02 / 02</span>{% endif %}
+    </div>
+    <h1>Check your email</h1>
+    <p class="subtitle">We sent a 6-digit code to <strong>{{ masked_email }}</strong>.
+      {% if is_signup %}Enter it to activate your account.{% else %}Enter it to confirm this address.{% endif %}
+      It expires in {{ minutes }} minutes.</p>
+    {% include "partials/auth_messages.html" %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="verify">
+      {% include "partials/auth_field.html" with field=form.code icon="key" %}
+      <button class="btn btn-primary btn-block btn-lg" type="submit">Verify <svg class="i"><use href="#i-arrow"/></svg></button>
+    </form>
+    <div class="divider">Didn't get it?</div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="resend">
+      <button class="btn btn-block" type="submit"><svg class="i"><use href="#i-mail"/></svg> Send a new code</button>
+    </form>
+    <p class="switch small">Check your spam folder, or wait a minute and send a new code.<br>
+      {% if is_signup %}<a href="{% url 'accounts:register' %}">Use a different email</a>{% else %}<a href="{% url 'accounts:profile' %}">Back to profile</a>{% endif %}</p>
+  </section>
+</main>
+{% endblock %}

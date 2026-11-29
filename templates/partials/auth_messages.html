@@ -1,0 +1,8 @@
+{% if messages %}<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+{% if form.non_field_errors %}
+<div class="alert alert-error" role="alert">
+  <svg class="i"><use href="#i-alert"/></svg>
+  <div><strong>{{ error_title|default:"Something went wrong" }}</strong>{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>
+  <button type="button" class="alert-close" aria-label="Dismiss"><svg class="i"><use href="#i-x"/></svg></button>
+</div>
+{% endif %}

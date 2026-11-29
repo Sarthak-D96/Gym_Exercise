@@ -21,3 +21,6 @@ deploy/cloudrun.env.yaml
 # Cloudflare tunnel sharing (deploy/share_with_tunnel.sh)
 deploy/tunnel.secret
 deploy/tunnel*.log
+
+# server settings (deploy/ec2/.env.example)
+deploy/ec2/.env

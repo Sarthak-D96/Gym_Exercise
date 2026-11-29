@@ -57,7 +57,10 @@ class YoloPoseDetector(PoseDetector):
     def detect_pose(self, frame, *, timestamp_ms, context):
         if frame is None:  # simulation mode sends no image; a real detector has nothing to look at
             return PoseResult(keypoints={}, score=0.0)
-        result = self.model.predict(frame, verbose=False)[0]
+        # frames arrive already letterboxed to RECOGNITION_INPUT_SIZE: run YOLO at that size
+        # (its default, 640, would enlarge smaller frames and waste time)
+        imgsz = max(32, max(frame.size) // 32 * 32)
+        result = self.model.predict(frame, imgsz=imgsz, verbose=False)[0]
         kps = result.keypoints
         if kps is None or kps.conf is None or len(kps.xy) == 0:
             return PoseResult(keypoints={}, score=0.0)
@@ -84,7 +87,7 @@ class TorchScriptClassifier(ExerciseClassifier):
     def load(self) -> None:
         import torch
 
-        torch.set_num_threads(1)
+        # thread count is chosen for the whole process by model_store.tune_threads()
         self.torch = torch
         self.net = torch.jit.load(self.model_path, map_location="cpu").eval()
         self.loaded = True

@@ -1,0 +1,14 @@
+{# Form field for the auth pages. Optional: label, icon (sprite id), hint, hint_url, reveal (password eye) #}
+<div class="form-field">
+  <label class="field-label" for="{{ field.id_for_label }}">
+    <span>{{ label|default:field.label }}</span>
+    {% if hint_url %}<span class="hint"><a href="{{ hint_url }}">{{ hint }}</a></span>{% elif hint %}<span class="hint">{{ hint }}</span>{% endif %}
+  </label>
+  <div class="input-wrap{% if icon %} has-icon{% endif %}{% if reveal %} has-reveal{% endif %}">
+    {% if icon %}<svg class="i"><use href="#i-{{ icon }}"/></svg>{% endif %}
+    {{ field }}
+    {% if reveal %}<button type="button" class="reveal" aria-label="Show or hide password" aria-pressed="false"><svg class="i"><use href="#i-eye"/></svg></button>{% endif %}
+  </div>
+  {% if field.help_text %}<div class="help">{{ field.help_text|safe }}</div>{% endif %}
+  {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+</div>

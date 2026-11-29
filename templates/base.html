@@ -3,16 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f151c">
   <title>{% block title %}GymRec{% endblock %} · GymRec</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {% block head %}{% endblock %}
 </head>
 <body>
+  {% include "partials/icons.html" %}
   <nav class="nav">
     <div class="container">
-      <a class="brand" href="{% url 'workouts:dashboard' %}"><span class="brand-mark">◆</span> GymRec</a>
+      <a class="brand" href="{% url 'workouts:dashboard' %}">
+        <span class="brand-mark"><svg class="i"><use href="#i-cam"/></svg></span><span>GYM<b>REC</b></span>
+      </a>
       {% if user.is_authenticated %}
         {% with name=request.resolver_match.url_name %}
         <div class="nav-links">
@@ -24,14 +29,16 @@
           {% endif %}
         </div>
         {% endwith %}
+        {% if engine_status %}<span class="pill {% if engine_status.online %}pill-accent{% else %}pill-muted{% endif %}"><span class="dot"></span>{{ engine_status.label }}</span>{% endif %}
         <div class="nav-user">
-          <a class="username muted" href="{% url 'accounts:profile' %}">{{ user.first_name|default:user.username }}</a>
+          <a class="username" href="{% url 'accounts:profile' %}" title="Profile">
+            <span class="avatar">{{ user.first_name|default:user.username|first|upper }}</span><span>{{ user.first_name|default:user.username }}</span>
+          </a>
           <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn btn-sm">Log out</button></form>
         </div>
       {% else %}
         <div class="spacer"></div>
-        <a class="btn btn-sm btn-ghost" href="{% url 'accounts:login' %}">Log in</a>
-        <a class="btn btn-sm btn-primary" href="{% url 'accounts:register' %}">Sign up</a>
+        {% if engine_status %}<span class="pill {% if engine_status.online %}pill-accent{% else %}pill-muted{% endif %}"><span class="dot"></span>{{ engine_status.label }}</span>{% endif %}
       {% endif %}
     </div>
   </nav>
@@ -43,10 +50,25 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="footer">GymRec prototype · UCS503 Software Engineering Project · TIET Patiala</footer>
   {% endblock %}
 
+  <footer class="footer">
+    <div class="container">
+      <span>© {% now "Y" %} GymRec · UCS503 Software Engineering Project · TIET Patiala</span>
+      <span>Pose tracking · Rep counting · Form feedback</span>
+    </div>
+  </footer>
+
   <script src="{% static 'js/common.js' %}"></script>
+  <script>
+    // show / hide password fields; close alert banners
+    document.addEventListener("click", (e) => {
+      const r = e.target.closest(".reveal");
+      if (r) { const inp = r.parentElement.querySelector("input"); inp.type = inp.type === "password" ? "text" : "password"; r.setAttribute("aria-pressed", inp.type === "text"); }
+      const c = e.target.closest(".alert-close");
+      if (c) c.closest(".alert").remove();
+    });
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -18,13 +18,13 @@ PROJECT=$(gcloud config get-value project 2>/dev/null)
 
 echo "Deploying '$SERVICE' to project $PROJECT, region $REGION ..."
 # 2 vCPU / 2 GiB: the models peak at about 0.6 GB. Scale to zero when unused (free tier),
-# at most 2 instances (each loads the models once), CPU boost to start faster after sleeping.
+# one instance (live workouts are kept in its memory, workouts/live_state.py), CPU boost to start faster after sleeping.
 gcloud run deploy "$SERVICE" \
     --source . \
     --region "$REGION" \
     --port 7860 \
     --cpu 2 --memory 2Gi \
-    --min-instances 0 --max-instances 2 \
+    --min-instances 0 --max-instances 1 \
     --concurrency 8 --timeout 120 \
     --cpu-boost \
     --env-vars-file "$ENV_FILE" \

@@ -6,6 +6,7 @@ file in the project root) so the same code runs locally and in deployment.
 """
 
 import os
+import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -25,6 +26,9 @@ def _load_dotenv(path: Path) -> None:
 
 _load_dotenv(BASE_DIR / ".env.local")  # written by `neon deploy` / `neon env pull` when there is no .env
 _load_dotenv(BASE_DIR / ".env")
+
+
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
 
 
 def env(key: str, default: str = "") -> str:
@@ -82,6 +86,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "recognition.context_processors.engine_status",
             ],
         },
     },
@@ -123,6 +128,22 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# --- Email (verification codes, workout reports) ----------------------------------
+# With EMAIL_HOST set, mail goes out over SMTP; otherwise it is printed to the server console
+# (development). Gmail: EMAIL_HOST=smtp.gmail.com, EMAIL_HOST_USER=<you>@gmail.com and an
+# App Password (Google account -> Security -> 2-Step Verification -> App passwords).
+EMAIL_HOST = env("EMAIL_HOST")
+EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
+                    else "django.core.mail.backends.console.EmailBackend")
+EMAIL_PORT = int(env("EMAIL_PORT") or "587")
+EMAIL_HOST_USER = env("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", EMAIL_PORT == 587)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
+EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT") or "15")
+# Must be a sender your email service accepts (Brevo/Mailjet: a verified sender address).
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL") or f"GymRec <{EMAIL_HOST_USER or 'no-reply@gymrec.local'}>"
 
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "workouts:dashboard"
@@ -180,6 +201,13 @@ RECOGNITION = {
     # Count a rep only if its form has no major fault (posture.py). False: count every
     # full rep and only report form problems.
     "COUNT_ONLY_GOOD_FORM": env_bool("RECOGNITION_COUNT_ONLY_GOOD_FORM", True),
+    # Live workouts are kept in memory and saved by a background writer, so a camera frame never
+    # waits for the database (workouts/live_state.py). Off in tests: every frame is saved inline.
+    "WRITE_BEHIND": env_bool("RECOGNITION_WRITE_BEHIND", not TESTING),
+    # CPU threads for PyTorch (YOLO-pose): a number, or "auto" = time 1/2/4 at start-up, keep the fastest.
+    "TORCH_THREADS": env("RECOGNITION_TORCH_THREADS") or "auto",
+    # Seconds the active models / exercise catalogue are cached per process (0 = always read).
+    "CATALOG_TTL_S": float(env("RECOGNITION_CATALOG_TTL_S") or (0 if TESTING else 30)),
 }
 
 LOGGING = {

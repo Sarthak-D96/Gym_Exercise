@@ -1,0 +1,54 @@
+{# Left panel of the auth pages: illustration of what GymRec does (a squat tracked by pose estimation). #}
+<section class="auth-visual" aria-label="About GymRec">
+  <div class="top">
+    <span class="pill pill-accent"><span class="dot"></span>Pose tracking · 17 keypoints</span>
+    {% if engine_status.classes %}<span class="pill"><svg class="i"><use href="#i-target"/></svg>{{ engine_status.classes }} exercises</span>{% endif %}
+  </div>
+
+  <div class="scene">
+    <svg class="skeleton" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <g stroke="#19f07a" stroke-width="2" fill="none" opacity=".75">
+        <path d="M70 40V20h20M330 20h20v20M70 260v20h20M330 280h20v-20"/>
+      </g>
+      <line x1="80" y1="190" x2="320" y2="190" stroke="#19f07a" stroke-width="1.5" stroke-dasharray="6 6" opacity=".55"/>
+      <text x="84" y="183" fill="#19f07a" font-size="9" font-family="JetBrains Mono, monospace" letter-spacing="2" opacity=".8">PARALLEL</text>
+      <g class="squatter" filter="url(#glow)">
+        <g stroke="#19f07a" stroke-width="4" stroke-linecap="round" fill="none">
+          <path d="M150 104 H250"/>                 <!-- bar on the shoulders -->
+          <path d="M200 70 L200 104 L205 168"/>     <!-- neck, spine -->
+          <path d="M175 104 L160 128 L172 150"/>    <!-- left arm -->
+          <path d="M225 104 L240 128 L228 150"/>    <!-- right arm -->
+          <path d="M205 168 L160 186 L168 246"/>    <!-- left thigh, shin -->
+          <path d="M205 168 L248 186 L242 246"/>    <!-- right thigh, shin -->
+        </g>
+        <g fill="#0f151c" stroke="#19f07a" stroke-width="3">
+          <circle cx="200" cy="58" r="12"/><circle cx="160" cy="186" r="6"/><circle cx="248" cy="186" r="6"/>
+          <circle cx="205" cy="168" r="6"/><circle cx="175" cy="104" r="5"/><circle cx="225" cy="104" r="5"/>
+        </g>
+        <g fill="#19f07a"><circle cx="160" cy="128" r="4"/><circle cx="240" cy="128" r="4"/><circle cx="168" cy="246" r="4"/><circle cx="242" cy="246" r="4"/></g>
+      </g>
+    </svg>
+    <div class="callout" style="top:10%;right:4%">
+      <svg class="i text-good"><use href="#i-check"/></svg>
+      <div><small>Knee angle</small><b class="text-good">92° · full depth</b></div>
+    </div>
+    <div class="callout" style="bottom:6%;left:4%">
+      <svg class="i text-good"><use href="#i-activity"/></svg>
+      <div><small>Recognised exercise</small><b>Squat · rep 8</b></div>
+    </div>
+  </div>
+
+  <div class="hide-sm">
+    <div class="eyebrow">AI exercise recognition</div>
+    <h2 class="hero">{% if variant == "signup" %}Train smarter with your camera{% else %}Your camera is your coach{% endif %}</h2>
+    <p class="lead">Recognises the exercise, counts only good-form reps and tells you what to fix, live in your browser.</p>
+  </div>
+  <ul class="features hide-sm">
+    <li><span class="ico"><svg class="i"><use href="#i-activity"/></svg></span><div><b>Real-time pose tracking</b><span>Joint angles from your webcam, frame by frame</span></div></li>
+    <li><span class="ico"><svg class="i"><use href="#i-timer"/></svg></span><div><b>Automatic rep counting</b><span>Only reps with correct form are counted</span></div></li>
+    <li><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><div><b>Form feedback</b><span>Clear tips on depth, lean, elbows and tempo</span></div></li>
+  </ul>
+</section>

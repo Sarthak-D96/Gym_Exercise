@@ -1,22 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Log in{% endblock %}
 {% block body %}
-<div class="auth-wrap">
-  <div class="card auth-card">
-    <div class="auth-hero">
-      <div class="brand-mark">◆</div>
+<main class="auth-page auth-login">
+  {% include "partials/auth_visual.html" with variant="login" %}
+  <section class="card auth-card">
+    <div class="auth-inner">
+      <span class="auth-mark"><svg class="i"><use href="#i-key"/></svg></span>
       <h1>Welcome back</h1>
-      <p class="muted">Log in to start a workout and track your progress.</p>
+      <p class="subtitle">Log in to start a workout and track your progress.</p>
+      {% include "partials/auth_messages.html" with error_title="Login failed" %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "partials/auth_field.html" with field=form.username label="Username" icon="id" %}
+        {% url 'accounts:password_reset' as reset_url %}
+        {% include "partials/auth_field.html" with field=form.password icon="lock" reveal=True hint="Forgot password?" hint_url=reset_url %}
+        <label class="check"><input type="checkbox" name="remember" value="1" checked> Keep me signed in on this device</label>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="btn btn-primary btn-block btn-lg" type="submit">Log in <svg class="i"><use href="#i-arrow"/></svg></button>
+      </form>
+      <p class="switch">No account? <a href="{% url 'accounts:register' %}">Create one</a></p>
+      <p class="fine"><svg class="i"><use href="#i-shield"/></svg>New accounts are verified with a one-time code sent by email.</p>
     </div>
-    <form method="post" novalidate>
-      {% csrf_token %}
-      {% if form.non_field_errors %}<ul class="errorlist nonfield">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-      {% include "partials/field.html" with field=form.username %}
-      {% include "partials/field.html" with field=form.password %}
-      <input type="hidden" name="next" value="{{ next }}">
-      <button class="btn btn-primary btn-block btn-lg" type="submit">Log in</button>
-    </form>
-    <p class="muted small" style="text-align:center;margin:16px 0 0">No account? <a href="{% url 'accounts:register' %}">Create one</a></p>
-  </div>
-</div>
+  </section>
+</main>
 {% endblock %}

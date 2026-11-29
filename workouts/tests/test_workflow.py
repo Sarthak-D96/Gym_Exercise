@@ -42,7 +42,8 @@ class WorkflowTests(TestCase):
             "first_name": "Riya", "username": "riya", "email": "riya@example.com",
             "password1": "Str0ng-pass-123", "password2": "Str0ng-pass-123",
         })
-        self.assertRedirects(res, reverse("workouts:dashboard"))
+        # sign-up now continues with the emailed code (accounts/tests/test_email_otp.py)
+        self.assertRedirects(res, reverse("accounts:verify_email"))
         self.assertTrue(User.objects.get(username="riya").profile)
 
     def test_api_requires_login(self):

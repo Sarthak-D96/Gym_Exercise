@@ -10,6 +10,11 @@
     <h2>Account</h2>
     <div class="form-field"><label>Username</label><input value="{{ user.username }}" disabled></div>
     {% for field in user_form %}{% include "partials/field.html" %}{% endfor %}
+    <p class="small">
+      {% if user.profile.email_verified %}<span class="badge badge-good">✓ Email verified</span>
+      {% else %}<span class="badge badge-warn">Email not verified</span>
+        <span class="muted">Workout reports are only sent to a verified address.</span>{% endif %}
+    </p>
   </div>
   <div class="card">
     <h2>Fitness profile</h2>
@@ -17,4 +22,9 @@
     <button class="btn btn-primary" type="submit">Save changes</button>
   </div>
 </form>
+{% if not user.profile.email_verified and user.email %}
+<form method="post" action="{% url 'accounts:send_verification' %}" style="margin-top:16px">
+  {% csrf_token %}<button class="btn" type="submit">✉ Send a verification code to {{ user.email }}</button>
+</form>
+{% endif %}
 {% endblock %}

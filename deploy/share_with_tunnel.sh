@@ -3,8 +3,8 @@
 #
 #   deploy/share_with_tunnel.sh
 #
-# Starts the site in production mode (gunicorn, DEBUG off, the Neon database from .env, the
-# installed model) and a Cloudflare quick tunnel to it. Prints a https://<words>.trycloudflare.com
+# Starts the site in production mode (gunicorn, DEBUG off, the Neon database from
+# NEON_DATABASE_URL in .env, the installed model) and a Cloudflare quick tunnel to it. Prints a https://<words>.trycloudflare.com
 # link; the camera works there because it is HTTPS. No Cloudflare account needed.
 # The link works while this script runs (Ctrl+C stops both) and changes on every start.
 set -e
@@ -21,6 +21,9 @@ if [ ! -s "$SECRET_FILE" ]; then
     chmod 600 "$SECRET_FILE"
 fi
 
+# The shared link uses the Neon database (local development uses the local one).
+. deploy/neon_env.sh
+
 export PATH="$PWD/.venv/bin:$PATH"
 export PORT
 export DJANGO_SECRET_KEY="$(cat "$SECRET_FILE")"
@@ -28,6 +31,11 @@ export DJANGO_DEBUG=false
 export DJANGO_ALLOWED_HOSTS=".trycloudflare.com,localhost,127.0.0.1"
 export DJANGO_CSRF_TRUSTED_ORIGINS="https://*.trycloudflare.com"
 export RECOGNITION_ALLOW_SIMULATION=false
+
+if ! grep -qE '^EMAIL_HOST=.+' .env 2>/dev/null && [ -z "$EMAIL_HOST" ]; then
+    echo "Note: no EMAIL_HOST in .env, so verification codes and reports are NOT emailed;"
+    echo "      they are written to deploy/tunnel-server.log instead (see .env.example to set up email)."
+fi
 
 python manage.py collectstatic --noinput >/dev/null
 echo "Starting the website on port $PORT (log: deploy/tunnel-server.log) ..."

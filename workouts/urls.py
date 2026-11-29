@@ -11,6 +11,7 @@ urlpatterns = [
     path("history/", views.history, name="history"),
     path("history/<int:pk>/", views.session_detail, name="session_detail"),
     path("history/<int:pk>/delete/", views.delete_session, name="delete_session"),
+    path("history/<int:pk>/email/", views.email_report, name="email_report"),
     # JSON API
     path("api/exercises/", views.api_exercises, name="api_exercises"),
     path("api/history/", views.api_history, name="api_history"),

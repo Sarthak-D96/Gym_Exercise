@@ -1,0 +1,20 @@
+Hi {{ user.first_name|default:user.username }},
+
+Here is your GymRec workout report for {{ session.created_at|date:"l, j F Y" }}.
+
+  Active time:     {{ active }}
+  Counted reps:    {{ session.total_reps }}{% if not_counted %} ({{ not_counted }} not counted: form or range of motion){% endif %}
+  Est. calories:   {{ session.estimated_calories }} kcal
+{% if records %}
+Exercises
+{% for r in records %}  - {{ r.exercise.name }}: {{ r.repetitions }} reps{% if r.rejected_reps %}, {{ r.rejected_reps }} not counted{% endif %}{% if r.form_score is not None %}, form score {{ r.form_score }}%{% endif %}
+{% endfor %}{% else %}
+No repetitions were recorded in this workout.
+{% endif %}{% if tips %}
+Tips from this workout
+{% for t in tips %}  - {{ t }}
+{% endfor %}{% endif %}
+Full report: {{ url }}
+
+— GymRec
+(Turn these emails off in your profile: "Email me a report after each workout".)
